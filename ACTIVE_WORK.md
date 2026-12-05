@@ -1,6 +1,11 @@
 <!-- meristem-template:v1 -->
 # Active Work
 
+## 2026-12-04 — Symphonia tagged MP3 truncation hardening
+- Droplette commit `78dbc5af` adds a 30-case codec timing matrix (24 matched counts, 6 AAC edit-list cases known unsupported) and a RED-first fix for tagged MP3 truncation. Pinned upstream ISO MP4 demuxer parses but does not apply edit lists; gapless already defaults to enabled. No arbitrary AAC sample trimming.
+- Meristem imported the verified common decoder fix: exact playable frame count is required only for native MP3 with declared count and delay/padding metadata. A synthetic fixture verifies the complete stream and rejection at 25/50/90% retained bytes. Untagged bitrate estimates remain untrusted; general corruption detection is not claimed.
+- Reduced-feature native host regression, Rust unit test, strict Clippy, both Android ABI builds and opt-in app/test APK assembly passed (327 Gradle tasks, configuration cache stored). New JNI device regression compiled but not run; previous physical-device-verified APK remains installed. No changes to device state, no push. Next device upgrade should run both decoder tests and the real retrieval test.
+
 ## 2026-12-04 — Optional local Symphonia audio ingestion
 - Droplette qualification commit `a17e73b6`: physical Pixel 10 Pro standalone JNI APK passed WAV/FLAC/MP3 48 kHz stereo decode (100,800 frames each, lossless exact, MP3 max abs 2.31e-7), including malformed input and sample-budget rejection followed by successful decode. No Meristem application or installed data changed.
 - Meristem now has an opt-in Linux-host Rust/NDK build and self-contained pinned source snapshot with only MP3/FLAC enabled. The existing SAF media importer and picker expose compressed formats only if the library loads and the selected embedding variant supports audio. Existing WAV validation and resampling are preserved; compressed files become canonical 16 kHz mono PCM16 WAV before the existing embedding path. Caps: 64 MiB input, 16 million decoded samples, 300 seconds, mono/stereo 8–96 kHz. No cloud/Termux runtime, no default change, no AAC/Opus.

@@ -52,3 +52,16 @@ in-memory DAO (scores 0.6304337 and 0.62857634); no user's index modified.
 These tests do not establish manual picker behavior or semantic ranking
 quality. Installed APK hash, rollback backup scope and launch acceptance
 are recorded in ACTIVE_WORK.md.
+
+### Tagged MP3 completeness guard
+
+Common decoder fix imported from Droplette commit 78dbc5af. Native MP3
+streams with declared playable frame count and both delay/padding
+metadata must decode exactly that frame count. This rejects three
+reproduced truncated inputs rather than submitting shortened audio
+to the embedding model. Untagged bitrate estimates remain untrusted.
+Not general corruption detection. Host native regression and Clippy
+passed; both Android ABIs and app/test APKs rebuilt. The new
+instrumentation test is compiled but not yet run on the phone; the
+previous verified installed build is unchanged. AAC stays excluded
+because the pinned ISO MP4 demuxer ignores edit lists.

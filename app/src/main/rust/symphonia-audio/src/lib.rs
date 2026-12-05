@@ -1,7 +1,7 @@
 use std::{error::Error, fs::File, path::Path};
 use symphonia::core::{
     codecs::audio::AudioDecoderOptions,
-    formats::{TrackType, probe::Hint},
+    formats::{TrackType, probe::Hint, well_known::FORMAT_ID_MP3},
     io::{MediaSource, MediaSourceStream},
 };
 pub fn decode_file(
@@ -22,10 +22,21 @@ fn decode_source(
         Default::default(),
         Default::default(),
     )?;
+    let container = format.format_info().format;
     let track = format
         .default_track(TrackType::Audio)
         .ok_or("no audio track")?;
     let id = track.id;
+    // The native MPEG reader estimates frame counts from bitrate without a
+    // Xing/Info tag. Only trust declared playable counts with LAME delay
+    // AND padding metadata, not estimates or unrelated container clocks.
+    let expected_frames =
+        if container == FORMAT_ID_MP3 && track.delay.is_some() && track.padding.is_some() {
+            track.num_frames
+        } else {
+            None
+        };
+    let mut frames = 0u64;
     let mut decoder = symphonia::default::get_codecs().make_audio_decoder(
         track
             .codec_params
@@ -54,7 +65,20 @@ fn decode_source(
         if samples.iter().any(|s| !s.is_finite()) {
             return Err("nonfinite audio".into());
         }
+        let channels = now.1;
+        if channels == 0 || samples.len() % channels != 0 {
+            return Err("invalid PCM frame layout".into());
+        }
+        frames = frames
+            .checked_add((samples.len() / channels) as u64)
+            .ok_or("PCM frame count overflow")?;
+        if expected_frames.is_some_and(|expected| frames > expected) {
+            return Err("decoded MP3 exceeds declared frame count".into());
+        }
         consume(&samples)?;
+    }
+    if expected_frames.is_some_and(|expected| frames != expected) {
+        return Err("decoded MP3 does not match declared frame count".into());
     }
     spec.ok_or_else(|| "empty audio".into())
 }
@@ -216,4 +240,24 @@ pub unsafe extern "C" fn symphonia_pcm_rate_v1(handle: *const Pcm) -> u32 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn symphonia_pcm_channels_v1(handle: *const Pcm) -> usize {
     unsafe { (*handle).channels }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn declared_mp3_length_rejects_truncated_input() {
+        let original = include_bytes!("../../../../androidTest/assets/symphonia/tagged-noise.mp3");
+        let decode =
+            |bytes: &[u8]| collect_pcm(Box::new(std::io::Cursor::new(bytes.to_vec())), 1_000_000);
+        let complete = decode(original).expect("complete tagged MP3");
+        assert_eq!(
+            (complete.rate, complete.channels, complete.samples.len()),
+            (48_000, 2, 192_274)
+        );
+        for percentage in [25, 50, 90] {
+            assert!(decode(&original[..original.len() * percentage / 100]).is_err());
+        }
+    }
 }

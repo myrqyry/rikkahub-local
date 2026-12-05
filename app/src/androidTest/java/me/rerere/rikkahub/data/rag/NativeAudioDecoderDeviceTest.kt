@@ -43,4 +43,17 @@ class NativeAudioDecoderDeviceTest {
             }
         }
     }
+    @Test fun truncatedTaggedMp3IsRejectedBeforePartialPcmEscapesJni() {
+        assumeTrue("Opt-in Symphonia build required", BuildConfig.SYMPHONIA_AUDIO)
+        assertTrue(NativeAudioDecoder.available())
+        val input = InstrumentationRegistry.getInstrumentation().context.assets
+            .open("symphonia/tagged-noise.mp3").use { it.readBytes() }
+        val full = NativeAudioDecoder.decode(input, 1_000_000)
+        assertEquals(192274, full.samples.size)
+        for (percentage in listOf(25, 50, 90)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                NativeAudioDecoder.decode(input.copyOf(input.size * percentage / 100), 1_000_000)
+            }
+        }
+    }
 }
