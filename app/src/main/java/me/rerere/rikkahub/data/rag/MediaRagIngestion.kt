@@ -39,8 +39,10 @@ class MediaRagIngestion(
     suspend fun ingest(uri: Uri, variant: EmbeddingGemma2Variant): MediaIngestionResult =
         withContext(Dispatchers.IO) {
             val resolver = context.contentResolver
-            val format = MediaRagImportRules.format(resolver.getType(uri))
-                ?: error("Choose a PNG, JPEG, WAV, MP4, or PDF file")
+            val mime = resolver.getType(uri)
+            val compressedAudio = NativeAudioDecoder.available()
+            val format = MediaRagImportRules.format(mime, compressedAudio)
+                ?: error("Choose a supported image, audio, MP4, or PDF file")
             require(MediaRagImportRules.canImport(variant, format)) {
                 "${variant.name} cannot embed ${format.name}; select a compatible bundle"
             }
@@ -65,9 +67,14 @@ class MediaRagIngestion(
                     val kind = if (format == MediaImportFormat.IMAGE) {
                         MediaEmbeddingKind.IMAGE
                     } else MediaEmbeddingKind.AUDIO
+                    val input = if (format == MediaImportFormat.AUDIO && MediaRagImportRules.isCompressedAudio(mime)) {
+                        val decoded = NativeAudioDecoder.decode(bytes, 16_000_000)
+                        currentCoroutineContext().ensureActive()
+                        EmbeddingGemma2WavNormalizer.normalizePcm(decoded.samples, decoded.rate, decoded.channels)
+                    } else bytes
                     val ok = repository.indexMedia(
                         id = MediaRagImportRules.vectorId(opaqueSource),
-                        bytes = bytes,
+                        bytes = input,
                         kind = kind,
                         metadata = buildJsonObject {
                             put("text", metadataName)

@@ -102,4 +102,30 @@ class EmbeddingGemma2WavNormalizerTest {
         assertEquals(16000 * 2, intAt(output, 40))
         assertEquals(44 + 32000, output.size)
     }
+    @Test fun decodedFloatPcmUsesExactlyTheSameResamplingContract() {
+        val samples = shortArrayOf(12000, -12000, -8000, 8000, 4000, 4000)
+        val floats = FloatArray(samples.size) { samples[it] / 32768f }
+        assertArrayEquals(
+            EmbeddingGemma2WavNormalizer.normalize(wav(samples = samples)),
+            EmbeddingGemma2WavNormalizer.normalizePcm(floats, 48000, 2),
+        )
+    }
+
+    @Test fun decodedPcmRejectsInvalidShapeRateChannelsAndNonfiniteSamples() {
+        for (channels in listOf(0, 3)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                EmbeddingGemma2WavNormalizer.normalizePcm(floatArrayOf(0f), 16000, channels)
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            EmbeddingGemma2WavNormalizer.normalizePcm(floatArrayOf(0f), 16000, 2)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            EmbeddingGemma2WavNormalizer.normalizePcm(floatArrayOf(Float.NaN), 16000, 1)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            EmbeddingGemma2WavNormalizer.normalizePcm(floatArrayOf(0f), 1, 1)
+        }
+    }
+
 }

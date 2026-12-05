@@ -43,6 +43,7 @@ import me.rerere.rikkahub.data.rag.EmbeddingRepository
 import me.rerere.rikkahub.data.rag.EmbeddingGemma2Variant
 import me.rerere.rikkahub.data.rag.MediaRagIngestion
 import me.rerere.rikkahub.data.rag.MediaRagImportRules
+import me.rerere.rikkahub.data.rag.NativeAudioDecoder
 import me.rerere.rikkahub.data.rag.LocalVectorSearchEngine
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
@@ -184,9 +185,11 @@ fun SettingRAGPage() {
                 ) {
                     Text("Local multimodal retrieval", style = MaterialTheme.typography.titleMedium)
                     if (selectedEmbeddingVariant?.supportsImage == true) {
+                        val compressedAudio = NativeAudioDecoder.available()
                         Text(
                             "Index JPEG, PNG, visual PDF pages, or MP4 video frames with EmbeddingGemma 2 " +
-                                "${selectedEmbeddingVariant.name}. The 740M bundle also embeds WAV audio. " +
+                                "${selectedEmbeddingVariant.name}. The 740M bundle also embeds " +
+                                (if (compressedAudio) "WAV, MP3, and FLAC audio (compressed: up to 16 million decoded samples). " else "WAV audio. ") +
                                 "Original files remain on your device; vectors and source metadata are stored locally.",
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -196,12 +199,12 @@ fun SettingRAGPage() {
                                     "image/png", "image/jpeg", "application/pdf", "video/mp4",
                                 )
                                 if (selectedEmbeddingVariant.supportsAudio) {
-                                    types += listOf("audio/wav", "audio/x-wav")
+                                    types += MediaRagImportRules.audioMimeTypes(compressedAudio)
                                 }
                                 mediaPicker.launch(types.toTypedArray())
                             },
                             enabled = !mediaImportBusy && !mediaSearchBusy,
-                        ) { Text(if (mediaImportBusy) "Embedding..." else MediaRagImportRules.importLabel(selectedEmbeddingVariant)) }
+                        ) { Text(if (mediaImportBusy) "Embedding..." else MediaRagImportRules.importLabel(selectedEmbeddingVariant, compressedAudio)) }
                         OutlinedTextField(
                             value = mediaSearchQuery,
                             onValueChange = { mediaSearchQuery = it },

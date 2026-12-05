@@ -27,6 +27,20 @@ val stageLiteRtSdk by tasks.registering(Exec::class) {
     outputs.dir(file("src/main/jni/litert/litert_cc_sdk/litert/c"))
 }
 
+val symphoniaAudio = providers.gradleProperty("symphoniaAudio").map { it == "true" }.orElse(false)
+val symphoniaLibs = layout.buildDirectory.dir("generated/symphoniaAudio/jniLibs")
+val buildSymphoniaAudio = if (symphoniaAudio.get()) tasks.register<Exec>("buildSymphoniaAudio") {
+    val ndk = providers.gradleProperty("symphoniaNdk")
+    val script = rootProject.file("scripts/build_symphonia_audio.sh")
+    inputs.files(fileTree("src/main/rust/symphonia-audio") { exclude("target/**") })
+    inputs.file(script)
+    inputs.property("ndk", ndk.orElse(""))
+    outputs.dir(symphoniaLibs)
+    commandLine("bash", script.absolutePath, ndk.orNull
+        ?: error("Set -PsymphoniaNdk=/path/to/android-ndk"),
+        symphoniaLibs.get().asFile.absolutePath)
+} else null
+
 android {
     namespace = "me.rerere.rikkahub"
     compileSdk = 37
@@ -39,6 +53,7 @@ android {
         versionName = "2.4.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "SYMPHONIA_AUDIO", symphoniaAudio.get().toString())
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
@@ -144,6 +159,7 @@ android {
         }
     }
     sourceSets {
+        if (symphoniaAudio.get()) getByName("main").jniLibs.srcDir(symphoniaLibs.get().asFile)
         getByName("androidTest").assets.directories.add("$projectDir/schemas")
     }
     androidResources {
@@ -447,5 +463,8 @@ tasks.configureEach {
     if (name.startsWith("configureCMake") || name.contains("JniLibFolders") ||
         name.contains("NativeLibs")) {
         dependsOn(stageLiteRtSdk)
+        if (buildSymphoniaAudio != null && (name.contains("JniLibFolders") || name.contains("NativeLibs"))) {
+            dependsOn(buildSymphoniaAudio)
+        }
     }
 }

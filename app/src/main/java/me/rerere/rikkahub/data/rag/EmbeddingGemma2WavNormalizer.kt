@@ -89,6 +89,33 @@ internal object EmbeddingGemma2WavNormalizer {
         require(frames > 0 && frames.toLong() <= rate.toLong() * MAX_DURATION_SECONDS) {
             "Audio must be no longer than $MAX_DURATION_SECONDS seconds"
         }
+        fun sample(frame: Int): Double {
+            val clamped = frame.coerceIn(0, frames - 1)
+            val pos = pcmStart + clamped * frameBytes
+            val left = (wav[pos].toInt() and 0xff) or (wav[pos + 1].toInt() shl 8)
+            if (channels == 1) return left.toShort().toDouble()
+            val right = (wav[pos + 2].toInt() and 0xff) or (wav[pos + 3].toInt() shl 8)
+            return (left.toShort().toDouble() + right.toShort().toDouble()) * 0.5
+        }
+
+        return render(frames, rate, ::sample)
+    }
+
+    internal fun normalizePcm(samples: FloatArray, rate: Int, channels: Int): ByteArray {
+        require(rate in 8_000..96_000 && channels in 1..2) { "Unsupported decoded audio layout" }
+        require(samples.isNotEmpty() && samples.size % channels == 0 &&
+            samples.size <= 16_000_000 && samples.all { it.isFinite() }) { "Invalid decoded PCM" }
+        val frames = samples.size / channels
+        require(frames.toLong() <= rate.toLong() * MAX_DURATION_SECONDS) { "Audio exceeds duration limit" }
+        return render(frames, rate) { frame ->
+            val pos = frame.coerceIn(0, frames - 1) * channels
+            val left = samples[pos].toDouble()
+            val mono = if (channels == 1) left else (left + samples[pos + 1].toDouble()) * 0.5
+            mono * 32768.0
+        }
+    }
+
+    private fun render(frames: Int, rate: Int, sample: (Int) -> Double): ByteArray {
         val outputFrames = ((frames.toLong() * OUTPUT_RATE + rate - 1L) / rate).toInt()
         val outBytes = outputFrames * 2
         val output = ByteArray(44 + outBytes)
@@ -105,15 +132,6 @@ internal object EmbeddingGemma2WavNormalizer {
         header.putShort(16.toShort())
         header.put("data".toByteArray(Charsets.US_ASCII))
         header.putInt(outBytes)
-
-        fun sample(frame: Int): Double {
-            val clamped = frame.coerceIn(0, frames - 1)
-            val pos = pcmStart + clamped * frameBytes
-            val left = (wav[pos].toInt() and 0xff) or (wav[pos + 1].toInt() shl 8)
-            if (channels == 1) return left.toShort().toDouble()
-            val right = (wav[pos + 2].toInt() and 0xff) or (wav[pos + 3].toInt() shl 8)
-            return (left.toShort().toDouble() + right.toShort().toDouble()) * 0.5
-        }
 
         for (i in 0 until outputFrames) {
             val start = i.toDouble() * rate / OUTPUT_RATE

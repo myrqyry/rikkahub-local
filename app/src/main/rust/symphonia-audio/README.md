@@ -1,0 +1,41 @@
+# Optional local audio decode for Meristem
+
+Source snapshot of the user-owned Droplette experiment at
+`a17e73b6`, `rust/audio-decode-probe`: the same packet decoder and JNI
+ownership contract, pinned to Symphonia 0.6.1 (MPL-2.0), with only native
+FLAC/MP3 and ID3 metadata features enabled. JNI class names and the
+16-million-sample limit are specific to Meristem. This snapshot has no
+sibling-checkout or runtime network dependency.
+
+Symphonia upstream source: https://github.com/pdeljanov/Symphonia/tree/v0.6.1
+and the exact crates in Cargo.lock (https://crates.io). The accompanying
+MPL-2.0 license is retained. Review all transitive crate notices and
+source-distribution requirements before publicly distributing an APK.
+
+## Linux developer build (experimental, off by default)
+
+Install Rust >= 1.85 with aarch64-linux-android and x86_64-linux-android
+targets and Android NDK (validated with 28.2.13676358). From repository root:
+
+    rustup target add aarch64-linux-android x86_64-linux-android
+    ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -PsymphoniaAudio=true -PsymphoniaNdk="$HOME/Android/Sdk/ndk/28.2.13676358"
+
+Gradle builds the two locked Rust libraries and JNI adapters before native
+library merging. No Rust build or library is required by ordinary APKs.
+Use the same opt-in flag when building the test APK. A missing native
+library disables compressed format advertisement, rather than falling
+back to a cloud or other decoder. Build script targets the Linux host.
+
+The SAF importer accepts MP3 and FLAC when the native library is available
+and the selected EmbeddingGemma 2 bundle supports audio. Existing WAV
+validation and normalization remain authoritative. The shared resampler
+accepts only mono/stereo finite PCM at 8–96 kHz and produces 16 kHz mono
+PCM16 WAV. Compressed inputs are capped at 64 MiB, 16 million interleaved
+decoded samples, and 300 seconds (the earliest cap wins). This is not a
+hard peak-memory guarantee. AAC, M4A and Opus are not enabled. No cloud,
+Termux or FFmpeg runtime is required by the importer.
+
+The device test NativeAudioDecoderDeviceTest exercises packaged JNI and
+normalization with synthetic 16 kHz fixtures, independently compared to
+SoundFile. It does not load a model. See project verification notes for
+the distinction between standalone JNI qualification and app acceptance.

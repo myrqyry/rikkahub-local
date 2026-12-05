@@ -11,17 +11,27 @@ object MediaRagImportRules {
     const val MAX_WAV_BYTES = 64 * 1024 * 1024
     const val MAX_VIDEO_FRAMES = 12
 
-    fun format(mime: String?): MediaImportFormat? = when (mime?.lowercase()) {
+    private val wavMimes = listOf("audio/wav", "audio/x-wav", "audio/wave")
+    private val compressedMimes = listOf("audio/mpeg", "audio/flac", "audio/x-flac")
+
+    fun audioMimeTypes(compressedAudio: Boolean): List<String> =
+        if (compressedAudio) wavMimes + compressedMimes else wavMimes
+
+    fun isCompressedAudio(mime: String?): Boolean = mime?.lowercase() in compressedMimes
+
+    fun format(mime: String?, compressedAudio: Boolean = false): MediaImportFormat? = when (mime?.lowercase()) {
         "image/png", "image/jpeg", "image/jpg" -> MediaImportFormat.IMAGE
         "application/pdf" -> MediaImportFormat.PDF
         "audio/wav", "audio/x-wav", "audio/wave" -> MediaImportFormat.AUDIO
+        "audio/mpeg", "audio/flac", "audio/x-flac" -> if (compressedAudio) MediaImportFormat.AUDIO else null
         "video/mp4" -> MediaImportFormat.VIDEO
         else -> null
     }
 
     /** Tell the truth about which file types the selected bundle can index. */
-    fun importLabel(variant: EmbeddingGemma2Variant): String =
-        if (variant.supportsAudio) "Index image, video, PDF, or WAV"
+    fun importLabel(variant: EmbeddingGemma2Variant, compressedAudio: Boolean = false): String =
+        if (variant.supportsAudio && compressedAudio) "Index image, video, PDF, or audio"
+        else if (variant.supportsAudio) "Index image, video, PDF, or WAV"
         else "Index image, video, or PDF"
 
     fun canImport(variant: EmbeddingGemma2Variant, format: MediaImportFormat): Boolean =
