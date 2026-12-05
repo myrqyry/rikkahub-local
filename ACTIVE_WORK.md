@@ -1,6 +1,11 @@
 <!-- meristem-template:v1 -->
 # Active Work
 
+## 2026-12-04 — Ogg Vorbis physical-device acceptance
+- Added Vorbis-only Ogg decoder support to opt-in Symphonia build, MIME gate and picker. Ogg MIME types do not identify the codec; actual Opus fixture correctly rejected. No AAC/Opus support, no default build change.
+- RED MIME test failed before implementation; GREEN 22 JVM tests, native Rust regression and strict Clippy, both ABI builds and opt-in app/test APK assembly passed (345 tasks, cache stored).
+- Preserved previous installed APK and backup (146 individually SHA-256 checked files, matching signing certificate). In-place update successful. Physical Pixel ran four instrumentation tests in 3.015s, including prior tagged MP3 truncation, Ogg Vorbis PCM parity against SoundFile, Opus rejection and actual content URI ingest + 740M inference + text retrieval of FLAC/MP3/Vorbis. Three finite normalized 768-dimensional vectors retrieved (scores 0.6304337, 0.6300442, 0.62857634). Isolated DAO, no personal index mutation. Installed base APK SHA-256 `e1683ead52b35586ec9b04fc5716a060dac09f8e30f3b145aef5e5fc3f008d38`. Relaunched successfully; original installation timestamp and internal model directory sizes retained. Manual picker and real-world semantic retrieval not tested. No full JVM suite, no release or push.
+
 ## 2026-12-04 — Symphonia tagged MP3 truncation hardening
 - Droplette commit `78dbc5af` adds a 30-case codec timing matrix (24 matched counts, 6 AAC edit-list cases known unsupported) and a RED-first fix for tagged MP3 truncation. Pinned upstream ISO MP4 demuxer parses but does not apply edit lists; gapless already defaults to enabled. No arbitrary AAC sample trimming.
 - Meristem imported the verified common decoder fix: exact playable frame count is required only for native MP3 with declared count and delay/padding metadata. A synthetic fixture verifies the complete stream and rejection at 25/50/90% retained bytes. Untagged bitrate estimates remain untrusted; general corruption detection is not claimed.

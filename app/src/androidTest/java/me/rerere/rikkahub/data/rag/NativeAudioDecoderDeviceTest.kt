@@ -20,7 +20,7 @@ class NativeAudioDecoderDeviceTest {
         val assets = InstrumentationRegistry.getInstrumentation().context.assets
         fun read(name: String) = assets.open("symphonia/$name").use { it.readBytes() }
 
-        for (format in listOf("flac", "mp3")) {
+        for (format in listOf("flac", "mp3", "ogg")) {
             val input = read("tone.$format")
             assertThrows(IllegalArgumentException::class.java) {
                 NativeAudioDecoder.decode(byteArrayOf(1, 2, 3), 100)
@@ -54,6 +54,14 @@ class NativeAudioDecoderDeviceTest {
             assertThrows(IllegalArgumentException::class.java) {
                 NativeAudioDecoder.decode(input.copyOf(input.size * percentage / 100), 1_000_000)
             }
+        }
+    }
+    @Test fun opusInOggContainerIsNotMistakenForVorbis() {
+        assumeTrue("Opt-in Symphonia build required", BuildConfig.SYMPHONIA_AUDIO)
+        val input = InstrumentationRegistry.getInstrumentation().context.assets
+            .open("symphonia/unsupported-opus.ogg").use { it.readBytes() }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeAudioDecoder.decode(input, 16_000_000)
         }
     }
 }

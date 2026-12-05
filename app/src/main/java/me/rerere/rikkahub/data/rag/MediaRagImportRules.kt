@@ -12,7 +12,7 @@ object MediaRagImportRules {
     const val MAX_VIDEO_FRAMES = 12
 
     private val wavMimes = listOf("audio/wav", "audio/x-wav", "audio/wave")
-    private val compressedMimes = listOf("audio/mpeg", "audio/flac", "audio/x-flac")
+    private val compressedMimes = listOf("audio/mpeg", "audio/flac", "audio/x-flac", "audio/ogg", "application/ogg")
 
     fun audioMimeTypes(compressedAudio: Boolean): List<String> =
         if (compressedAudio) wavMimes + compressedMimes else wavMimes
@@ -23,7 +23,7 @@ object MediaRagImportRules {
         "image/png", "image/jpeg", "image/jpg" -> MediaImportFormat.IMAGE
         "application/pdf" -> MediaImportFormat.PDF
         "audio/wav", "audio/x-wav", "audio/wave" -> MediaImportFormat.AUDIO
-        "audio/mpeg", "audio/flac", "audio/x-flac" -> if (compressedAudio) MediaImportFormat.AUDIO else null
+        "audio/mpeg", "audio/flac", "audio/x-flac", "audio/ogg", "application/ogg" -> if (compressedAudio) MediaImportFormat.AUDIO else null
         "video/mp4" -> MediaImportFormat.VIDEO
         else -> null
     }

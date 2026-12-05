@@ -189,7 +189,7 @@ fun SettingRAGPage() {
                         Text(
                             "Index JPEG, PNG, visual PDF pages, or MP4 video frames with EmbeddingGemma 2 " +
                                 "${selectedEmbeddingVariant.name}. The 740M bundle also embeds " +
-                                (if (compressedAudio) "WAV, MP3, and FLAC audio (compressed: up to 16 million decoded samples). " else "WAV audio. ") +
+                                (if (compressedAudio) "WAV, MP3, FLAC, and Ogg Vorbis audio (compressed: up to 16 million decoded samples). " else "WAV audio. ") +
                                 "Original files remain on your device; vectors and source metadata are stored locally.",
                             style = MaterialTheme.typography.bodySmall,
                         )

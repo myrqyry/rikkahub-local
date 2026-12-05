@@ -38,7 +38,7 @@ class CompressedAudioRagDeviceTest {
         val dir = kotlin.io.path.createTempDirectory(context.cacheDir.toPath(), "symphonia-rag-").toFile()
         try {
             withTimeout(180_000L) {
-                for (format in listOf("flac", "mp3")) {
+                for (format in listOf("flac", "mp3", "ogg")) {
                     val file = File(dir, "tone.$format")
                     instrumentation.context.assets.open("symphonia/tone.$format").use { source ->
                         file.outputStream().use { source.copyTo(it) }
@@ -48,7 +48,7 @@ class CompressedAudioRagDeviceTest {
                     assertEquals(MediaImportFormat.AUDIO, result.format)
                     assertEquals(1, result.indexed)
                 }
-                assertEquals(2, dao.count())
+                assertEquals(3, dao.count())
                 for (row in rows.values) {
                     assertEquals(variant.spaceId, row.embeddingSpaceId)
                     val vector = EmbeddingRepository.bytesToFloatArray(row.embedding)
@@ -59,7 +59,7 @@ class CompressedAudioRagDeviceTest {
                 val matches = repository.searchMedia("an electronic sine wave tone")
                 assertEquals(rows.keys, matches.map { it.id }.toSet())
                 assertTrue(matches.all { it.score.isFinite() })
-                android.util.Log.i("CompressedAudioRag", "real embeddings=2 dims=768 matches=${matches.size} scores=${matches.map { it.score }}")
+                android.util.Log.i("CompressedAudioRag", "real embeddings=3 dims=768 matches=${matches.size} scores=${matches.map { it.score }}")
             }
         } finally {
             dir.deleteRecursively()

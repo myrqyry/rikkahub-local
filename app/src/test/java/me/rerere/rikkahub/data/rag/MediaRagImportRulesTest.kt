@@ -63,13 +63,13 @@ class MediaRagImportRulesTest {
         assertTrue(MediaRagImportRules.canImport(EmbeddingGemma2Variant.FULL, MediaImportFormat.AUDIO))
     }
     @Test fun compressedFormatsAreExplicitlyGatedAndAacIsNotAdvertised() {
-        for (mime in listOf("audio/mpeg", "audio/flac", "audio/x-flac")) {
+        for (mime in listOf("audio/mpeg", "audio/flac", "audio/x-flac", "audio/ogg", "application/ogg")) {
             assertNull(MediaRagImportRules.format(mime))
             assertEquals(MediaImportFormat.AUDIO, MediaRagImportRules.format(mime, compressedAudio = true))
             assertTrue(MediaRagImportRules.audioMimeTypes(true).contains(mime))
         }
         assertNull(MediaRagImportRules.format("audio/mp4", compressedAudio = true))
-        assertNull(MediaRagImportRules.format("audio/ogg", compressedAudio = true))
+        assertNull(MediaRagImportRules.format("audio/opus", compressedAudio = true))
         assertFalse(MediaRagImportRules.audioMimeTypes(false).contains("audio/mpeg"))
         assertEquals("Index image, video, PDF, or audio",
             MediaRagImportRules.importLabel(EmbeddingGemma2Variant.FULL, compressedAudio = true))
