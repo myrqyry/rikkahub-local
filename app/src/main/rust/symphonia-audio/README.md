@@ -39,3 +39,16 @@ The device test NativeAudioDecoderDeviceTest exercises packaged JNI and
 normalization with synthetic 16 kHz fixtures, independently compared to
 SoundFile. It does not load a model. See project verification notes for
 the distinction between standalone JNI qualification and app acceptance.
+
+## Physical Pixel acceptance (2026-12-04)
+
+Opt-in debug APK installed in place with verified pre-upgrade backup and
+matching signing certificate. NativeAudioDecoderDeviceTest passed (0.242s).
+CompressedAudioRagDeviceTest passed (3.058s), ingesting two synthetic
+compressed files through the actual content URI importer and executing the
+existing checksum-pinned full 740M audio encoder and text query. Both
+768-dimensional normalized vectors were retrieved from an isolated
+in-memory DAO (scores 0.6304337 and 0.62857634); no user's index modified.
+These tests do not establish manual picker behavior or semantic ranking
+quality. Installed APK hash, rollback backup scope and launch acceptance
+are recorded in ACTIVE_WORK.md.
