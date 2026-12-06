@@ -377,3 +377,48 @@ in the app models directory or the checked external model stores.
 Actual interactive dictation and energy comparison therefore remain
 unverified; use the existing verified Parakeet download (614.6 MB)
 and import the staged VAD model, then test with real speech.
+
+## Installed-app Parakeet + Micro VAD replay acceptance
+
+2026-12-06: retrieved the exact pinned Parakeet LiteRT-LM artifact
+(614588752 bytes, SHA-256 66c5a74cf6c2c1d2b990901f6cece5bb53e3214dbceafa0989900a6f0eeb3504)
+onto the external Windows AI-Storage drive, verified before and after
+copying into the debug app's existing models/mediapipe-parakeet directory.
+The pinned 34328-byte VAD file was also staged in models/micro-vad and
+its SHA-256 checked. Existing files were not overwritten; no saved
+provider selection, permissions or database changes were requested.
+Temporary staging files were removed.
+
+New ParakeetMicroVadDeviceTest built using :app:assembleDebugAndroidTest
+with the statically linked Micro VAD JNI directory. Updated only the
+debug test APK in place. Instrumentation explicitly replayed a 186326-byte
+16 kHz PCM16 synthetic speech fixture (eSpeak NG, 5.823 s), with identical
+3200-sample blocks in two fresh real MediaPipe AudioTranscriber instances.
+Used actual installed app JNI and the production transcript accumulator,
+not the controller's microphone/coroutine path. Fixture was removed
+after the test. Test passed OK (1 test) in 8.994 s.
+
+- VAD disabled: 2260.812 ms replay including finishStream.
+- VAD enabled: 2803.265 ms replay, 10.205 ms spent in VAD JNI calls,
+  193 scores, peak 255.
+- Both final transcripts exactly: "This is a test of local speech
+  recognition. Hello from Mariston." Expected spoken final word was
+  "Meristem"; this recognition error existed in both conditions.
+- Approximate direct VAD overhead: 0.18% of input duration, not a
+  battery measurement. End-to-end timing differs across just two
+  unpaced runs; do not attribute the full wall-time difference to VAD.
+
+Reproduce fixture using:
+```sh
+espeak-ng -v en-us -s 145 --stdout 'This is a test of local speech recognition. Hello from Meristem.' |
+  ffmpeg -hide_banner -loglevel error -i pipe:0 -af apad=pad_dur=1 -ar 16000 -ac 1 -f s16le test.pcm
+```
+Pass a readable staged PCM path using instrumentation argument
+parakeetFixture and class
+me.rerere.rikkahub.data.ai.ParakeetMicroVadDeviceTest. Test requires the
+two explicitly installed model files, and skips without a fixture.
+
+Phone has 6.6 GiB free after model installation. App relaunched with
+existing database present. No interactive speech recording, UI import,
+continuous microphone service, energy test, full regression suite or
+release/push performed.

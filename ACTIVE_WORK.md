@@ -1,6 +1,11 @@
 <!-- meristem-template:v1 -->
 # Active Work
 
+## 2026-12-06 — Micro VAD + Parakeet physical-device acceptance
+- Native Micro VAD PCM path qualified on Pixel, optional advisory monitor connected to Parakeet dictation (07d473871), fixed missing C++ shared-runtime dependency and installed compatible debug APK in place (478b3abf4). Verified selective backup of 146 files; existing app data preserved.
+- Both pinned model artifacts now installed and SHA-256 verified. Actual installed-app instrumentation using 5.823 s synthetic speech: 1/1 passed; identical transcripts with and without VAD, 193 VAD scores, 10.205 ms direct VAD time. Both transcriptions misrecognized Meristem as Mariston. No saved provider changes; test APK updated and app relaunched.
+- Remaining: manual provider selection/import and real microphone dictation, paced power/latency comparison; no claim of battery or full ASR accuracy. No push. Full receipts and reproducibility in docs/integrations/micro-wake-word-host-qualification-2026-12-05.md.
+
 ## 2026-12-04 — Ogg Vorbis physical-device acceptance
 - Added Vorbis-only Ogg decoder support to opt-in Symphonia build, MIME gate and picker. Ogg MIME types do not identify the codec; actual Opus fixture correctly rejected. No AAC/Opus support, no default build change.
 - RED MIME test failed before implementation; GREEN 22 JVM tests, native Rust regression and strict Clippy, both ABI builds and opt-in app/test APK assembly passed (345 tasks, cache stored).
