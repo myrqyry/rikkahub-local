@@ -107,3 +107,60 @@ python speech_probe.py "$OUTPUT_BINARY" "$MODEL_REPO/models/v2" --no-delegates
 Dependencies were installed in a separate Windows-drive target directory
 and loaded via PYTHONPATH, not into Meristem or the existing Python env.
 No Android device attached. No APK changes or microphone activation.
+
+## Native PCM frontend and combined inference
+
+The experiment now includes a reusable C++ `micro_audio::FeaturePackets`
+component and a single-process PCM-to-model executable. No Python is
+required at runtime. The frontend uses the original fixed-point C/C++
+implementation from rhasspy/pymicro-features v2.0.2
+(96bd69cfad79aa67697e176570d3dd87052c3def, Apache-2.0; upstream includes
+KissFFT with its own license). The sources remain external, not vendored.
+The build compiles frontend objects with their own include paths to avoid
+mixing the two upstream KissFFT versions. The original feature-input
+probe remains available unchanged at its CLI boundary.
+
+The frontend owns its initialized state and fixed-size sample/feature
+buffers. Feed <=16000 int16 samples per call, single serialized owner,
+synchronous packet sink. No audio capture or I/O within the component.
+End-of-stream drops incomplete feature packets; a new stream requires
+a new frontend and model instance. Frontend allocation occurs during
+initialization; no measured no-heap-growth guarantee yet. CLI PCM is
+explicit little-endian, 16 kHz mono. Odd-length input is rejected.
+Scores are raw UINT8, no wake actions or default thresholds applied.
+
+```sh
+./build_frontend.sh "$FRONTEND_ROOT" "$FEATURE_BINARY"
+./build.sh "$TFLM_ROOT" "$FEATURE_MODEL_BINARY"
+./build.sh "$TFLM_ROOT" "$PCM_MODEL_BINARY" "$FRONTEND_ROOT"
+python verify_native_pcm.py "$FEATURE_BINARY" "$FEATURE_MODEL_BINARY" \
+  "$MODEL_REPO/models/v2/vad.tflite" "$FRONTEND_ROOT/tests" "$PCM_MODEL_BINARY"
+```
+
+Native features matched the Python package byte-for-byte across 462
+packets from upstream speech, silence and music WAVs plus seeded noise.
+The combined binary reproduced every VAD score from the two-process
+reference pipeline. Partial sample rejection and live output before
+stdin EOF (50 ms PCM, first score only, not a detection latency)
+verified. Existing five-model synthetic tensor parity test still passed.
+
+| Fixture | Packets | Peak raw VAD | Max five-output mean |
+|---|---:|---:|---:|
+| Noise | 32 | 6 | 3.8 |
+| Speech | 99 | 255 | 255 |
+| Silence | 32 | 12 | 7.8 |
+| Music | 299 | 208 | 197 |
+
+Music exceeds the nominal VAD threshold; do not interpret this model as
+a reliable voice-only gate for mixed program audio. Compare against
+Silero/MarbleNet and labeled music/speech mixtures before promotion.
+A 20-repeat speech-file stream yielded 1999 outputs at 527.4x realtime
+offline throughput, including process launch, PCM transfer, frontend
+and inference, on Ryzen 7 7700; model invocation mean 0.0376 ms.
+This is a single host measurement, not live latency, CPU contention,
+battery, or real-time callback qualification.
+
+No Android or OBS build, capture, or consumer deployment. Build revision
+checks do not independently authenticate arbitrary prebuilt objects;
+use pinned trusted source and freshly built library. The native parity
+test checks the VAD model digest before execution.

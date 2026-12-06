@@ -1,4 +1,4 @@
-// Host qualification only: prequantized 3x40 features, not PCM or wake decisions.
+// Host qualification only: scores, not wake decisions. Optional native PCM frontend.
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -9,6 +9,9 @@
 #include "tensorflow/lite/micro/micro_interpreter.h"
 #include "tensorflow/lite/micro/micro_mutable_op_resolver.h"
 #include "tensorflow/lite/micro/micro_resource_variable.h"
+#ifdef MWW_PCM_FRONTEND
+#include "native_frontend.hpp"
+#endif
 
 int main(int argc,char** argv){
     if(argc!=2)return 2;
@@ -43,19 +46,39 @@ int main(int argc,char** argv){
        in->dims->size!=3||in->dims->data[0]!=1||in->dims->data[1]!=3||in->dims->data[2]!=40||
        out->type!=kTfLiteUInt8||out->bytes!=1||out->params.zero_point!=0||
        out->params.scale!=1.f/256)return 2;
-    std::array<uint8_t,120> feature{};
     size_t count=0;double total_ms=0,max_ms=0;
+    auto invoke=[&](const auto& feature){
+        std::memcpy(in->data.int8,feature.data(),feature.size());
+        const auto start=std::chrono::steady_clock::now();
+        if(interpreter.Invoke()!=kTfLiteOk)return false;
+        const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+        ++count;total_ms+=ms;max_ms=std::max(max_ms,ms);
+        return std::fwrite(out->data.uint8,1,1,stdout)==1&&std::fflush(stdout)==0;
+    };
+#ifdef MWW_PCM_FRONTEND
+    micro_audio::FeaturePackets frontend;
+    if(!frontend.initialize())return 2;
+    std::array<uint8_t,320> pcm_bytes{};
+    std::array<int16_t,160> samples{};
+    for(;;){
+        auto n=std::fread(pcm_bytes.data(),1,pcm_bytes.size(),stdin);
+        if(std::ferror(stdin)||n%2)return 3;
+        if(!n){if(std::feof(stdin))break;return 3;}
+        for(size_t i=0;i<n/2;++i){
+            int v=int(pcm_bytes[2*i])+(int(pcm_bytes[2*i+1])<<8);
+            samples[i]=static_cast<int16_t>(v>=32768?v-65536:v);
+        }
+        if(!frontend.feed(samples.data(),n/2,invoke))return 4;
+    }
+#else
+    std::array<uint8_t,120> feature{};
     for(;;){
         const auto n=std::fread(feature.data(),1,feature.size(),stdin);
         if(!n&&std::feof(stdin)&&!std::ferror(stdin))break;
         if(n!=feature.size()||std::ferror(stdin))return 3;
-        std::memcpy(in->data.int8,feature.data(),feature.size());
-        const auto start=std::chrono::steady_clock::now();
-        if(interpreter.Invoke()!=kTfLiteOk)return 4;
-        const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
-        ++count;total_ms+=ms;max_ms=std::max(max_ms,ms);
-        if(std::fwrite(out->data.uint8,1,1,stdout)!=1||std::fflush(stdout)!=0)return 5;
+        if(!invoke(feature))return 4;
     }
+#endif
     std::fprintf(stderr,"arena_bytes=%zu frames=%zu mean_ms=%.4f max_ms=%.4f\n",
         interpreter.arena_used_bytes(),count,count?total_ms/count:0,max_ms);
 }
