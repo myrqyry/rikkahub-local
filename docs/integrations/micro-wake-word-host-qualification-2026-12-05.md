@@ -57,3 +57,53 @@ PCM-to-feature outputs, test labeled speech/noise and wake thresholds,
 then build a separately gated Android JNI worker and qualify on a physical
 device. Device was not attached in this pass. Do not enable persistent
 microphone capture automatically. No APK changes or installation.
+
+## PCM streaming frontend and synthesized-speech smoke
+
+Host-only streaming adapter uses pymicro-features 2.0.2, the same frontend
+family referenced by microWakeWord training at
+4665173cd35f1cff9a61e06fc427f124766c488e. It buffers 160-sample blocks,
+preserves frontend state, recovers raw feature values from the package's
+1/25.6-scaled output, and reproduces ESPHome's integer quantization
+(round raw*256/666 then subtract 128, saturate). Source:
+https://github.com/esphome/esphome/blob/884448b9ff45dc98ecaa1ec7c6fd701fb8623f4b/esphome/components/micro_wake_word/micro_wake_word.cpp
+The inspected dev source SHA-256 was
+c8d8252f2eee7ab310d097563bb1880373ab4ae93d21948218e72a78dd03f28f.
+No independent device frontend equivalence claim. Three frames per
+model invocation. A discontinuity requires resetting both frontend
+and model; the experimental CLI uses a new process per clip.
+
+RED import failure before implementation, GREEN three host unit tests:
+fragmented PCM exact packet equality with block-fed package reference,
+reset, malformed and oversized input. All 20 PCM cases executed the
+actual native models: silence, seeded uniform noise, unrelated eSpeak NG
+speech, and a synthesized target phrase, padded with silence.
+The following are maxima of the five-output sliding mean (raw UINT8,
+not calibrated confidence or actual activation events).
+
+| Model | Silence | Noise | Unrelated | Target | Max output error vs LiteRT (default / no delegates) |
+|---|---:|---:|---:|---:|---:|
+| Alexa | 1.0 | 1.0 | 1.0 | 255.0 | 12 / 12 |
+| Hey Jarvis | 0.0 | 0.0 | 0.0 | 15.4 | 1 / 2 |
+| Hey Mycroft | 5.8 | 5.8 | 5.8 | 252.2 | 14 / 14 |
+| Okay Nabu | 5.2 | 5.2 | 5.2 | 255.0 | 9 / 1 |
+| VAD | 3.8 | 4.8 | 255.0 | 255.0 | 1 / 1 |
+
+The original two-LSB feature-domain gate remains intact in verify.py.
+The real-PCM experiment exposed larger drift, so speech_probe.py is
+an explicitly diagnostic report, not a passing parity gate. Jarvis
+missed this synthetic voice; no tuning or threshold changes. No
+human-speaker corpus, noise mixtures, microphone, real-time scheduling,
+false alarm rate, Android build, or battery evaluation. VAD is the
+stronger immediate candidate, not yet a qualified replacement for Silero.
+
+Reproduce from tools/experiments/micro-wake-word with requirements.txt,
+espeak-ng, ffmpeg, pinned model collection and existing native probe:
+```sh
+python -m unittest -v test_frontend
+python speech_probe.py "$OUTPUT_BINARY" "$MODEL_REPO/models/v2"
+python speech_probe.py "$OUTPUT_BINARY" "$MODEL_REPO/models/v2" --no-delegates
+```
+Dependencies were installed in a separate Windows-drive target directory
+and loaded via PYTHONPATH, not into Meristem or the existing Python env.
+No Android device attached. No APK changes or microphone activation.
