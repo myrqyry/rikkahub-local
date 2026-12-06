@@ -164,3 +164,52 @@ No Android or OBS build, capture, or consumer deployment. Build revision
 checks do not independently authenticate arbitrary prebuilt objects;
 use pinned trusted source and freshly built library. The native parity
 test checks the VAD model digest before execution.
+
+## Comparative Audio.cpp VAD smoke
+
+Used existing local Audio.cpp release 0.9.3 (41c1f8ff, GCC 13.3,
+CPU backend, one requested thread), not a newly built current checkout.
+Silero and MarbleNet safetensors from the local upstream checkout
+26b8927. SHA-256 respectively
+c59271c284ae9c8335d795d60e0bfdb71aaaceec578d9bd9ffc1b8153c319ea1
+and b76f67fff9f0955acc7d77fe6de87376b0199100f73cccc41a6d7f41a7ec54ef.
+No FireRed or PulseVAD weights found in the checked model store.
+No upstream repository changes. Harness:
+```sh
+python compare_vad.py "$PCM_MODEL_BINARY" "$VAD_MODEL" "$AUDIOCPP_CLI" \
+  "$AUDIOCPP_CHECKOUT" "$FRONTEND_ROOT/tests"
+```
+14 inputs x 3 actual engines. Audio.cpp uses offline default segmentation;
+Micro uses causal five-score mean >127.5, mapping scores onto the latest
+30 ms of PCM after startup. Durations are union of marked spans,
+not accuracy or recall; no time-aligned truth labels. Mixtures use
+whole-clip RMS including pauses, joint peak scaling to avoid clipping.
+One upstream speech recording and one music excerpt only.
+
+| Fixture | Micro marked s | Silero marked s | MarbleNet marked s |
+|---|---:|---:|---:|
+| Silence (1 s) | 0 | 0 | 0 |
+| Noise (3 s) | 0 | 0 | 0 |
+| Speech (3 s) | 1.20 | .956 | .80 |
+| Music (9 s) | .72 | 0 | 7.66 |
+| Speech + fixed loud noise | 0 | 0 | 0 |
+| Speech + fixed music | .12 | 0 | .68 |
+| Noise +20 dB | 1.17 | .988 | .84 |
+| Noise +10 dB | 1.14 | .956 | .80 |
+| Noise 0 dB | .69 | 1.116 | .78 |
+| Noise -10 dB | .12 | 1.084 | .80 |
+| Music +20 dB | 1.17 | .988 | .80 |
+| Music +10 dB | 1.35 | 1.02 | .86 |
+| Music 0 dB | 1.05 | 1.116 | .88 |
+| Music -10 dB | .84 | 0 | .66 |
+
+Silero rejected this music fixture and retained substantial marked duration
+under noise, whereas Micro degraded under noise and both Micro/MarbleNet
+marked music. Strong case to retain Silero on mixed program audio; Micro
+candidate for microphone-only low-power advisory activity. No production
+promotion without labeled corpus, real streaming latency, reset and
+false-alarm tests. Fresh CLI process wall times are not comparable to
+warm model inference; no speed ratio claim. Audio.cpp reports 129–146 MB
+peak RSS including application/backend loading; Micro RSS not measured
+in this comparison. Raw report is external on the Windows AI-Storage
+drive in wake-probe.Gay4nj/vad-comparison.jsonl. No APK or OBS changes.
