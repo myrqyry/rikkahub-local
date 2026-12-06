@@ -1,6 +1,13 @@
 <!-- meristem-template:v1 -->
 # Active Work
 
+## 2026-12-06 — Canonical master checkout and retirement
+
+- Mat requests primary/default-branch development and retiring redundant temporary worktrees at completion. The actual default branch is master (origin HEAD confirmed live), not main.
+- Fast-forwarded local master from ef22e618d through recorded origin/master 0a76c7f8f to existing verified integration tip d2f11af54 (41 commits ahead of origin/master). No merge conflict, source changes, history rewrite, or new main branch; the complete Parakeet/Micro VAD/AndroidWorld integration commit is identical. Retained aster/mediapipe-parakeet-asr as a recovery branch; do not publish without reviewing public-history privacy.
+- Clean merged AndroidWorld checkout d84fe7231 removed without force; ignored local build/SDK/dependency files archived and compared against originals, compressed archive SHA-256 f73dc231b9a62c93054db4bb11efec2479a4420bfae216a973eacc03a65181d3 in Windows AI-Storage wake-probe.Gay4nj/cleanup-2026-12-06. Merged local AndroidWorld branch removed; history remains in master. One checkout remains.
+- Installed app, backups, model files and existing runtime binaries unchanged. No fresh build/device tests: the source tip was unchanged; this is Git/archive verification, not new runtime qualification. Older unmerged branches remain for targeted review; nothing pushed. The transcribe.cpp gitlink is unchanged; submodule status reports uninitialized and its existing directory was preserved.
+
 ## 2026-12-06 — Micro VAD + Parakeet physical-device acceptance
 - Native Micro VAD PCM path qualified on Pixel, optional advisory monitor connected to Parakeet dictation (07d473871), fixed missing C++ shared-runtime dependency and installed compatible debug APK in place (478b3abf4). Verified selective backup of 146 files; existing app data preserved.
 - Both pinned model artifacts now installed and SHA-256 verified. Actual installed-app instrumentation using 5.823 s synthetic speech: 1/1 passed; identical transcripts with and without VAD, 193 VAD scores, 10.205 ms direct VAD time. Both transcriptions misrecognized Meristem as Mariston. No saved provider changes; test APK updated and app relaunched.
