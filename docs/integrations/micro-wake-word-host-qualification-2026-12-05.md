@@ -269,3 +269,33 @@ wrong weight hash checked. This is a real desktop JNI run, not Android
 runtime parity, energy or microphone qualification. No production
 provider/default changes. Next use physical-device instrumentation with
 the same pinned model and fixtures before enabling a microphone session.
+
+## Physical Pixel 10 Pro acceptance
+
+User connected the phone. Android 17, arm64-v8a, 4096-byte current
+system page size. Standalone ART app_process test via adb under a
+uniquely allocated /data/local/tmp directory; no APK install, no
+Meristem app-data access, no microphone or permission changes.
+The same ARM64 JNI library from 1ea75e7b7 and pinned VAD weights were
+used; device and host SHA-256 checked. D8 from Android build-tools
+36.0.0 converted the Java 17 classes with --min-api 26.
+
+JniParity passed 99/99 reference outputs in both independent streams
+(fragmented and one-second chunks), empty/oversized input, close and
+model hash rejection. Actual ART execution, not an emulator or host run.
+
+JniSustained.java ran 1,000 consecutive 300 ms calls after three seconds
+of warmup, feeding repeated copies of the same speech fixture. Results:
+10,000 outputs, 300 s input in 0.274 s wall time (1094.5x offline
+real time); p50 0.2411 ms, p95 0.4769 ms, max 1.3001 ms per 300 ms
+feed, including Java/JNI input/output and frontend/inference. Initial
+construction 13.471 ms. Fifty close/recreate cycles passed. Whole
+ART process VmHWM and VmRSS both 137180 kB at the reported sampling
+point, not isolated model memory or a no-leak proof. Device temp files
+removed after verification; no persistent installed-app change.
+
+This is an unpaced short-duration CPU throughput test, not sustained
+five-minute wall-clock use, microphone latency, power or thermal
+measurement. No final APK, UI/provider integration, or production
+capture qualification. Next: integrate explicit local voice-session
+lifecycle and evaluate real-time resource consumption on the phone.
