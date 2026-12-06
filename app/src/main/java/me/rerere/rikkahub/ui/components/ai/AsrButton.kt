@@ -157,6 +157,15 @@ internal fun AsrButton(
                             amplitudes = state.amplitudes,
                             color = contentColor,
                         )
+                        if (state.microVadWarning != null || state.microVadScore != null) {
+                            Text(
+                                text = if (state.microVadWarning != null) "VAD unavailable"
+                                    else "VAD ${state.microVadScore}/255",
+                                color = contentColor,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                            )
+                        }
                         Text(
                             text = stringResource(R.string.asr_button_stop),
                             color = contentColor,

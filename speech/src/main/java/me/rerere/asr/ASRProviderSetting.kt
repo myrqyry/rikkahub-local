@@ -231,6 +231,7 @@ sealed class ASRProviderSetting {
         override val id: Uuid = Uuid.random(),
         override val name: String = "Parakeet (MediaPipe · Local)",
         val modelPath: String = "",
+        val microVadModelPath: String = "",
     ) : ASRProviderSetting() {
         override fun copyProvider(id: Uuid, name: String): ASRProviderSetting =
             copy(id = id, name = name)

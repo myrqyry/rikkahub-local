@@ -299,3 +299,45 @@ five-minute wall-clock use, microphone latency, power or thermal
 measurement. No final APK, UI/provider integration, or production
 capture qualification. Next: integrate explicit local voice-session
 lifecycle and evaluate real-time resource consumption on the phone.
+
+## Parakeet voice-session integration
+
+Added optional microVadModelPath to ParakeetMediaPipe provider settings
+(default blank/off). In Settings > Speech, its configuration imports only
+the verified v2 VAD weights through a bounded size and SHA-256 check;
+the file stays in the app's models/micro-vad directory. Disable clears
+the provider selection without deleting the imported model.
+Use an APK built with -PmicroVadJniDir pointing to the previously
+qualified JNI libraries. No network or background capture is introduced.
+
+The existing 16 kHz AudioRecord stream now sends exact short PCM blocks
+through its bounded queue. Parakeet's worker optionally observes the
+same blocks with a per-session MicroVadMonitor before converting them
+to float for unconditional transcription. No VAD gating, endpoint
+detection, new microphone, ASR replacement or cloud fallback.
+The monitor averages the most recent five unsigned scores (available
+scores during startup); the recording button displays VAD score/255
+or unavailable. Scores are advisory, not calibrated probability.
+Missing, invalid, or unavailable detector disables monitoring rather
+than aborting ASR. The native monitor is closed in the worker finally
+block. A new recording gets new frontend/recurrent state.
+This uses the existing ASR worker, not an independent real-time lane;
+observations may lag if transcription itself falls behind.
+
+RED: new monitor tests failed to compile before implementation.
+GREEN: speech debug unit suite 160 tests reported, 157 passed, 3
+existing skips, zero errors/failures. Includes bounded invalid-model
+import, unsigned rolling scores, detector failure/close, provider
+serialization/default off. App compileDebugKotlin with both native ABI
+libraries opted in passed. No full app test suite or APK assembly.
+
+Physical Pixel 10 Pro: MonitorParity.java ran the actual compiled
+Kotlin monitor, Java bridge and ARM64 JNI through ART app_process.
+All ten smoothed 300 ms observations matched the 99-score native
+reference; no warning; close behavior verified. D8 used the matching
+Kotlin stdlib 2.4.0 and the classes from speech compileDebugKotlin.
+Temporary test files removed. This tests the monitor path, not the
+whole interactive Parakeet capture session. Existing app not modified.
+Next gate: build/sign compatible APK, install -r only after preserving
+app data, exercise actual dictation and model import, then compare
+paced capture power/latency with monitoring enabled and disabled.

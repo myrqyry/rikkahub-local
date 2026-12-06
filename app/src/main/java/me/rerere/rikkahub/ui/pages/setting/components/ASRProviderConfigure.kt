@@ -41,6 +41,7 @@ import me.rerere.asr.ASRProviderSetting
 import me.rerere.asr.WhisperLiteRTModelCatalog
 import me.rerere.asr.NemotronGgufModel
 import me.rerere.asr.ParakeetMediaPipeModel
+import me.rerere.asr.providers.MicroVadModel
 import me.rerere.asr.WhisperLiteRTModelEntry
 import me.rerere.asr.describeWhisperLiteRTModelError
 import me.rerere.asr.resolveWhisperLiteRTModel
@@ -1023,6 +1024,52 @@ private fun ParakeetMediaPipeConfiguration(
             if (setting.modelPath.isNotBlank() && !File(setting.modelPath).isFile) {
                 Text("Selected model file not found", color = MaterialTheme.colorScheme.error)
             }
+        }
+    }
+    var vadError by remember { mutableStateOf<String?>(null) }
+    var importingVad by remember { mutableStateOf(false) }
+    val vadPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        importingVad = true
+        vadError = null
+        scope.launch {
+            try {
+                val path = withContext(Dispatchers.IO) {
+                    val bytes = requireNotNull(context.contentResolver.openInputStream(uri)) {
+                        "Cannot open Micro VAD model"
+                    }.use(MicroVadModel::read)
+                    val dir = File(context.filesDir, "models/micro-vad").apply { mkdirs() }
+                    val dest = File(dir, "vad-v2.tflite")
+                    val temp = File.createTempFile("vad-", ".tmp", dir)
+                    try {
+                        temp.writeBytes(bytes)
+                        require(temp.renameTo(dest)) { "Cannot save Micro VAD model" }
+                    } finally { temp.delete() }
+                    dest.absolutePath
+                }
+                onValueChange(setting.copy(microVadModelPath = path))
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                vadError = failure.message ?: "Micro VAD import failed"
+            } finally { importingVad = false }
+        }
+    }
+    FormItem(label = { Text("Micro VAD · local voice activity") },
+        description = { Text("Optional advisory score during dictation. Does not stop or filter transcription. Requires a build with the native Micro VAD library and the verified v2 VAD model.") }) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(if (setting.microVadModelPath.isBlank()) "Disabled" else "Model selected")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enabled = !importingVad, onClick = { vadPicker.launch(arrayOf("*/*")) }) {
+                    Text("Import VAD model")
+                }
+                if (setting.microVadModelPath.isNotBlank()) {
+                    Button(enabled = !importingVad, onClick = {
+                        onValueChange(setting.copy(microVadModelPath = ""))
+                    }) { Text("Disable") }
+                }
+            }
+            vadError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     }
     Text(

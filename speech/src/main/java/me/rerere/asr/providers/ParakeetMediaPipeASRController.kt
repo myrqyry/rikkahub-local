@@ -73,9 +73,10 @@ class ParakeetMediaPipeASRController(
         stopping.set(false)
         this.onTranscriptChange = onTranscriptChange
         _state.value = ASRState(status = ASRStatus.Connecting, isAvailable = true)
-        val pcm = Channel<FloatArray>(capacity = 32)
+        val pcm = Channel<ShortArray>(capacity = 32)
         engineJob = scope.launch(worker) {
             var engine: AudioTranscriber? = null
+            var vad: MicroVadMonitor? = null
             try {
                 val options = AudioTranscriber.AudioTranscriberOptions.builder()
                     .setBaseOptions(BaseOptions.builder().setModelAssetPath(file.absolutePath).build())
@@ -84,6 +85,15 @@ class ParakeetMediaPipeASRController(
                     .build()
                 engine = AudioTranscriber.createFromOptions(appContext, options)
                 engine.prewarm()
+                if (provider.microVadModelPath.isNotBlank() && !stopping.get()) {
+                    try {
+                        vad = File(provider.microVadModelPath).inputStream().use(MicroVadMonitor::open)
+                    } catch (failure: Exception) {
+                        _state.update { it.copy(microVadWarning = failure.message ?: "Micro VAD unavailable") }
+                    } catch (_: LinkageError) {
+                        _state.update { it.copy(microVadWarning = "Micro VAD native library not installed") }
+                    }
+                }
                 if (stopping.get()) {
                     pcm.close()
                     return@launch
@@ -93,7 +103,13 @@ class ParakeetMediaPipeASRController(
                 var receivedAudio = false
                 for (samples in pcm) {
                     receivedAudio = true
-                    val result = engine.transcribe(samples, false)
+                    vad?.let { monitor ->
+                        val score = monitor.observe(samples)
+                        _state.update { it.copy(microVadScore = score, microVadWarning = monitor.warning) }
+                    }
+                    // Unconditional transcription of every captured sample, regardless of VAD.
+                    val floats = FloatArray(samples.size) { i -> samples[i] / 32768.0f }
+                    val result = engine.transcribe(floats, false)
                     publish(transcript.add(result.segments().map { segment ->
                         ParakeetSegment(
                             segment.fromTimestampMs(), segment.toTimestampMs(),
@@ -120,13 +136,15 @@ class ParakeetMediaPipeASRController(
                 stopping.set(true)
                 runCatching { recorder?.stop() }
                 captureJob?.cancel()
+                vad?.close()
+                _state.update { it.copy(microVadScore = null) }
                 engine?.close()
             }
         }
     }
 
     @Suppress("MissingPermission")
-    private fun startCapture(pcm: Channel<FloatArray>) {
+    private fun startCapture(pcm: Channel<ShortArray>) {
         captureJob = scope.launch(Dispatchers.IO) {
             var audio: AudioRecord? = null
             try {
@@ -147,8 +165,7 @@ class ParakeetMediaPipeASRController(
                 while (isActive && !stopping.get()) {
                     val count = record.read(samples, 0, samples.size)
                     if (count > 0) {
-                        val floats = FloatArray(count) { i -> samples[i] / 32768.0f }
-                        require(pcm.trySend(floats).isSuccess) {
+                        require(pcm.trySend(samples.copyOf(count)).isSuccess) {
                             "Parakeet inference fell behind microphone capture (bounded queue full)"
                         }
                     } else if (!stopping.get()) {

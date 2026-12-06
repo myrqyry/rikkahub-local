@@ -22,6 +22,14 @@ class ParakeetMediaPipeTest {
         assertEquals(original.id, original.copyProvider(name = "Parakeet").id)
     }
 
+    @Test fun microVadIsOffByDefaultAndRoundTrips() {
+        val original = ASRProviderSetting.ParakeetMediaPipe()
+        assertEquals("", original.microVadModelPath)
+        val enabled = original.copy(microVadModelPath = "/models/vad.tflite")
+        assertEquals(enabled, Json.decodeFromString<ASRProviderSetting>(
+            Json.encodeToString(ASRProviderSetting.serializer(), enabled)))
+    }
+
     @Test fun partialTranscriptIsReplacedByFinalAndDuplicatesAreIgnored() {
         val accumulator = ParakeetTranscriptAccumulator()
         accumulator.add(listOf(ParakeetSegment(0, 1800, "hello wor", false)))
