@@ -2623,7 +2623,7 @@ private fun Qwen3TTSConfiguration(
 
 /**
  * Shared local setup for Phonon and Kokoro. Both are real MediaPipe TextToSpeech
- * bundles, and neither needs a cloud API key or a placeholder JNI backend.
+ * bundles, and neither needs a cloud API key; both use the native MediaPipe backend.
  */
 @Composable
 private fun MediaPipeTTSConfiguration(

@@ -832,7 +832,7 @@ class GenerationHandler(
                             )
                         }.onFailure {
                             // runCatching captures CancellationException too. Re-throw it so
-                            // user Stop propagates instead of minting a fake tool_failed result
+                            // user Stop propagates instead of synthesizing a spurious tool_failed result
                             // and potentially executing subsequent sibling tools.
                             propagateToolCancellation(it)
                             // Stack trace stays in logcat for debugging; the JSON envelope

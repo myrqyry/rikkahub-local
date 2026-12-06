@@ -939,7 +939,7 @@ class ChatCompletionsAPI(
 
                 else -> {
                     // Newer providers add annotation types (file_citation, web_search_result,
-                    // ...). Skip unknown/missing types instead of throwing, which would crash
+                    // and others). Skip unknown/missing types instead of throwing, which would crash
                     // the whole stream for the user.
                     Log.w(TAG, "skipping unknown annotation type: $type")
                     null

@@ -230,7 +230,7 @@ sealed class TTSProviderSetting {
     /**
      * 阶跃星辰 Step TTS (step-tts-mini / step-tts-vivid / stepaudio-2.5-tts)。
      *
-     * 与 Step ASR 共用同一个 baseUrl 与鉴权方式 (Authorization: Bearer sk-xxx),
+     * 与 Step ASR 共用同一个 baseUrl 与鉴权方式 (Authorization: Bearer API_KEY),
      * 走 OpenAI 兼容的 [POST /v1/audio/speech] 非流式接口, 服务端一次性返回完整音频
      * 二进制 (默认 mp3, 也可选 wav/pcm/opus/flac)。客户端把整段音频包成一个 AudioChunk
      * 发出, 由 TtsSynthesizer 统一收集后交给播放器。

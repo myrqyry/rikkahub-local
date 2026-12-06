@@ -879,7 +879,7 @@ class ChatService(
                     // ask_user is a human-input request, NOT a permission gate. It must pause
                     // for the user whenever there's a surface to ask on (the in-app question card
                     // or the Telegram clarify flow), so it ignores YOLO and the allow-lists —
-                    // otherwise it auto-executes its placeholder body and returns
+                    // otherwise it auto-executes its headless response handler and returns
                     // ask_user_unavailable. In a headless run (cron / sub-agent) there's nobody to
                     // answer, so it still auto-approves there and falls through to that graceful
                     // envelope instead of hanging the turn.
