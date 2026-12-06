@@ -341,3 +341,39 @@ whole interactive Parakeet capture session. Existing app not modified.
 Next gate: build/sign compatible APK, install -r only after preserving
 app data, exercise actual dictation and model import, then compare
 paced capture power/latency with monitoring enabled and disabled.
+
+## APK upgrade and native dependency correction
+
+The first full APK build exposed an important packaging issue: neither
+the installed APK nor the newly assembled APK contained libc++_shared.so,
+while the original standalone Micro VAD JNI library required it.
+Installation was withheld. Android build_jni.sh now links the C++ runtime
+statically with hidden archive symbols; host builds are unchanged.
+Both Android ABIs rebuilt, with only libc, libm and libdl dependencies
+and 16 KiB load alignment. Actual Pixel MonitorParity passed all ten
+observations again without supplying a separate libc++ runtime.
+
+The corrected :app:assembleDebug with microVadJniDir pointing to the
+static-android output succeeded. ARM64 APK contains exactly one VAD
+library (513832 bytes stripped), one libLiteRt.so, no shared C++ runtime
+dependency for VAD. Existing duplicate libomp packaging warnings remain.
+Old APK preserved externally; signer SHA-256 matched the new APK.
+Before upgrade, the established debug backup script produced a 7.7 MiB
+0600 archive under /var/tmp/rikkahub-local-backups; all 146 manifest
+file hashes verified, including database and DataStore. This selective
+backup excludes model weights and caches; no app data was cleared.
+adb install -r succeeded. Installed APK SHA-256:
+e39c42547059254142284e5c513060e6962e7552e775637a3510bd18ef1eefe9
+Package excp.rikkahub.local.debug 2.4.1 (171). Database and DataStore
+present after upgrade; process running with RouteActivity resumed.
+No AndroidRuntime error returned in the checked recent log window.
+Previous APK and rebuilt APK stored in the external Windows AI-Storage
+wake-probe.Gay4nj/jni/apk directory.
+
+Verified VAD model staged at Download/meristem-micro-vad-v2.tflite on
+the phone for explicit import via Parakeet settings. No provider selection
+or microphone permissions changed. No Parakeet .litertlm model found
+in the app models directory or the checked external model stores.
+Actual interactive dictation and energy comparison therefore remain
+unverified; use the existing verified Parakeet download (614.6 MB)
+and import the staged VAD model, then test with real speech.
