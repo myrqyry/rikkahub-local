@@ -213,3 +213,59 @@ warm model inference; no speed ratio claim. Audio.cpp reports 129–146 MB
 peak RSS including application/backend loading; Micro RSS not measured
 in this comparison. Raw report is external on the Windows AI-Storage
 drive in wake-probe.Gay4nj/vad-comparison.jsonl. No APK or OBS changes.
+
+## Android JNI bridge (opt-in)
+
+`MicroVadNative` is a Java AutoCloseable in the speech module. Explicit
+construction verifies a private copy of the pinned 34,328-byte model,
+then loads libmicro_vad_jni.so. No static microphone or model initialization.
+Each instance owns its model bytes, fixed 64 KiB tensor arena, recurrent
+interpreter and frontend. Serialized feed accepts up to 16000 mono PCM16
+samples; output is raw unsigned bytes (use & 255 in Java). Close and
+recreate at stream discontinuities. Run off the capture/UI thread.
+No decision policy or ASR integration yet. Callers must close the stream.
+
+Pinned NDK 28.2.13676358, API 26. Build PIC archives from the same TFLM
+checkout, with separate target architecture labels to avoid reusing host
+objects (example for arm64; use x86_64-linux-android26-clang[++] and
+TARGET_ARCH=android_x86_64 for x86_64):
+```sh
+ndk="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+cd "$TFLM_ROOT"
+make -f tensorflow/lite/micro/tools/make/Makefile -j4 \
+  TARGET_ARCH=android_arm64 CXX="$ndk/aarch64-linux-android26-clang++" \
+  CC="$ndk/aarch64-linux-android26-clang" AR="$ndk/llvm-ar" \
+  ADDITIONAL_DEFINES='-fPIC -Wno-error -DKERNELS_OPTIMIZED_FOR_SPEED' microlite
+# Host JNI reference archive:
+make -f tensorflow/lite/micro/tools/make/Makefile -j3 TARGET_ARCH=host_pic \
+  ADDITIONAL_DEFINES='-fPIC -DKERNELS_OPTIMIZED_FOR_SPEED' microlite
+```
+From the experiment directory, build each ABI using:
+```sh
+./build_jni.sh "$TFLM_ROOT" "$FRONTEND_ROOT" "$ARM64_ARCHIVE" \
+  "$JNI_ROOT/arm64-v8a/libmicro_vad_jni.so" arm64-v8a
+./build_jni.sh "$TFLM_ROOT" "$FRONTEND_ROOT" "$X86_ARCHIVE" \
+  "$JNI_ROOT/x86_64/libmicro_vad_jni.so" x86_64
+./build_jni.sh "$TFLM_ROOT" "$FRONTEND_ROOT" "$HOST_ARCHIVE" \
+  "$HOST_JNI/libmicro_vad_jni.so" host
+```
+Use trusted matching archives. Both Android libraries link with hidden
+internal symbols, shared libc++ from the existing application, and no
+second shared LiteRT runtime. All load segments have 16 KiB alignment.
+Unstripped library sizes about 404 KiB ARM64 and 393 KiB x86_64.
+
+Gradle opt-in `-PmicroVadJniDir="$JNI_ROOT"` requires both ABI files.
+Use a dedicated directory containing only the intended JNI libraries.
+Verified `:speech:mergeDebugJniLibFolders` with byte-identical output
+for both ABIs; rerun without property removes both from merged output.
+Existing Gradle srcDir API emits a deprecation warning, no build error.
+No final APK assembled, installed or tested. The phone was disconnected.
+
+Host Java 17-target compilation and OpenJDK 21 -Xcheck:jni execution of
+JniParity.java passed: all 99 actual speech scores matched the standalone
+native reference for fragmented 257-sample and 16000-sample chunks in
+independent model instances. Empty/oversized input, closed handle and
+wrong weight hash checked. This is a real desktop JNI run, not Android
+runtime parity, energy or microphone qualification. No production
+provider/default changes. Next use physical-device instrumentation with
+the same pinned model and fixtures before enabling a microphone session.

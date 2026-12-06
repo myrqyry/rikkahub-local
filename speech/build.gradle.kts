@@ -7,6 +7,14 @@ plugins {
 }
 
 // Scylla links the same LiteRT 2.3.0 native runtime as app and CompiledModel.
+// Micro VAD is an explicit prebuilt JNI opt-in; no model or runtime download.
+val microVadJniDir = providers.gradleProperty("microVadJniDir").orNull?.let { path ->
+    file(path).also { dir ->
+        require(listOf("arm64-v8a", "x86_64").all {
+            dir.resolve("$it/libmicro_vad_jni.so").isFile
+        }) { "microVadJniDir must contain both Micro VAD ABI libraries" }
+    }
+}
 
 
 android {
@@ -29,6 +37,9 @@ android {
 
     externalNativeBuild {
         cmake { path = file("src/main/cpp/CMakeLists.txt") }
+    }
+    sourceSets {
+        microVadJniDir?.let { getByName("main").jniLibs.srcDir(it) }
     }
     buildTypes {
         release {
