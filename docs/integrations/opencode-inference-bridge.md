@@ -97,6 +97,7 @@ provider named tailscale:
 Added explicit opt-in Android test:
 app/src/androidTest/java/me/rerere/rikkahub/data/ai/DesktopOllamaOffloadDeviceTest.kt
 
+Historical acceptance result (October 2026; not the current model inventory).
 The test loads SettingsStore and ProviderManager from RikkaHub's
 real Koin container, selects the existing tailscale OpenAI provider
 and its registered granite4.1:3b model, and calls generateText with
@@ -105,10 +106,17 @@ It is skipped by default unless the instrumentation argument
 tailnetInference=enabled is supplied. It does not change
 preferences, assistants, conversations, tools or model files.
 
-Build: Gradle :app:assembleDebugAndroidTest --offline — PASS.
-Installed only the test APK with adb install -r, then manually ran:
+As of 2026-12-06 the test requires `-e tailnetModel <registered-model-id>`
+selected from the current desktop catalog and configured provider. It no longer
+uses a fixed model family. The historical run below predates this change;
+repeat the device test to verify the new selection path.
 
-    adb shell am instrument -w -r -e tailnetInference enabled       -e class me.rerere.rikkahub.data.ai.DesktopOllamaOffloadDeviceTest       excp.rikkahub.local.debug.test/androidx.test.runner.AndroidJUnitRunner
+Build: Gradle :app:assembleDebugAndroidTest --offline — PASS (historical).
+Current test command, after installing the test APK and selecting a registered chat model in MODEL:
+
+    adb shell am instrument -w -r -e tailnetInference enabled -e tailnetModel "$MODEL" -e class me.rerere.rikkahub.data.ai.DesktopOllamaOffloadDeviceTest       excp.rikkahub.local.debug.test/androidx.test.runner.AndroidJUnitRunner
+
+The earlier device run installed only the test APK and used the instrumentation command without tailnetModel (the older test had a fixed model). The revised test APK builds offline as of December 8, 2026; the revised test has not been rerun on a connected phone.
 
 JUnit result: OK (1 test), zero failures. Phone logcat reported
 DesktopOllamaOffload: remote_provider=OpenAI desktop_model=granite4.1:3b

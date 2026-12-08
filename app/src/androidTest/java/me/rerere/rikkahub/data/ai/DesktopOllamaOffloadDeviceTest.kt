@@ -27,6 +27,7 @@ import org.koin.core.context.GlobalContext
  * Requires configured Tailscale and an installed desktop Ollama model.
  * No model downloads, agent/tool calls, chats, or settings changes.
  * ONLY run manually via am instrument -w -e tailnetInference enabled
+ * -e tailnetModel <registered-model-id>
  * -e class me.rerere.rikkahub.data.ai.DesktopOllamaOffloadDeviceTest
  * excp.rikkahub.local.debug.test/androidx.test.runner.AndroidJUnitRunner
  *
@@ -51,7 +52,13 @@ class DesktopOllamaOffloadDeviceTest {
         val provider = settingsStore.settingsFlow.first().providers
             .filterIsInstance<ProviderSetting.OpenAI>()
             .single { it.name == "tailscale" && it.enabled }
-        val model = provider.models.single { it.modelId == "granite4.1:3b" }
+        val requestedModel = requireNotNull(
+            InstrumentationRegistry.getArguments().getString("tailnetModel")?.trim()?.takeIf { it.isNotEmpty() },
+        ) { "Specify -e tailnetModel with a registered desktop chat model ID from the live catalog" }
+        val model = requireNotNull(provider.models.singleOrNull { it.modelId == requestedModel }) {
+            "Requested desktop model is absent or ambiguous in the configured tailscale provider: $requestedModel"
+        }
+        assertTrue("Expected a chat model", model.type == me.rerere.ai.provider.ModelType.CHAT)
         val began = SystemClock.elapsedRealtime()
         val response = withTimeout(120_000) {
             providerManager.getProviderByType(provider).generateText(
