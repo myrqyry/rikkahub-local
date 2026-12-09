@@ -417,6 +417,28 @@ sealed class TTSProviderSetting {
     }
 
     @Serializable
+    @SerialName("supertonic3-tts")
+    data class Supertonic3Tts(
+        override var id: Uuid = Uuid.random(),
+        override var name: String = "Supertonic 3 (Local CPU)",
+        val modelPath: String = "",
+        val speaker: Int = 0,
+        val language: String = "en",
+        val speed: Float = 1f,
+        val steps: Int = 5,
+        val seed: Int = -1,
+    ) : TTSProviderSetting() {
+        init {
+            require(speaker in 0..9)
+            require(language in me.rerere.tts.supertonic.Supertonic3Bundle.languages)
+            require(speed.isFinite() && speed in .5f..2f)
+            require(steps in 1..10)
+            require(seed >= -1)
+        }
+        override fun copyProvider(id: Uuid, name: String): TTSProviderSetting = copy(id = id, name = name)
+    }
+
+    @Serializable
     @SerialName("matcha-tts")
     data class MatchaTts(
         override var id: Uuid = Uuid.random(),
@@ -486,6 +508,7 @@ sealed class TTSProviderSetting {
                 KittenTts::class,
                 Qwen3Tts::class,
                 MatchaTts::class,
+                Supertonic3Tts::class,
                 PhononTts::class,
                 KokoroTts::class,
                 ScyllaTts::class,

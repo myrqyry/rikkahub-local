@@ -178,6 +178,7 @@ Use cloud or local speech components independently from the active chat model.
 - Experimental **Nemotron 3.5 streaming GGUF ASR** through pinned `transcribe.cpp`, with a native Android JNI bridge, explicit CPU backend, revision-pinned Q5_K_M weights, and no silent cloud fallback
 - Live ASR transcript replacement in the multiline chat composer so revisable streaming hypotheses update the active transcription suffix instead of duplicating text
 - Local Pocket, Kitten, Qwen3, and Matcha TTS, plus opt-in MediaPipe Phonon 31M / Kokoro 82M integrations (device speech acceptance pending)
+- [Optional Supertonic 3 INT8](docs/integrations/supertonic3-tts.md) — on-device CPU TTS, ten speakers, 44.1 kHz, verified native provider on Pixel; requires the pinned static Sherpa JNI runtime.
 - Cloud TTS providers and expanded provider-specific voice selections
 - Voice-note and audio handling through chat and remote integrations
 - Separate speech-to-text and text-to-speech configuration

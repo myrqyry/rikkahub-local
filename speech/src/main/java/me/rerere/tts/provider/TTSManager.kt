@@ -14,6 +14,7 @@ import me.rerere.tts.provider.providers.MiniMaxTTSProvider
 import me.rerere.tts.provider.providers.AudioCppTTSProvider
 import me.rerere.tts.provider.providers.OpenAITTSProvider
 import me.rerere.tts.provider.providers.KittenTTSProvider
+import me.rerere.tts.provider.providers.Supertonic3TTSProvider
 import me.rerere.tts.provider.providers.MatchaTTSProvider
 import me.rerere.tts.provider.providers.MediaPipeTTSProvider
 import me.rerere.tts.provider.providers.ScyllaTTSProvider
@@ -41,6 +42,7 @@ class TTSManager(private val context: Context) {
     private val pocketTTSProvider = PocketTTSProvider()
     private val kittenTTSProvider = KittenTTSProvider()
     private val qwen3TTSProvider = Qwen3TtsProvider()
+    private val supertonic3TTSProvider = Supertonic3TTSProvider()
     private val matchaTTSProvider = MatchaTTSProvider()
     private val mediaPipeTTSProvider = MediaPipeTTSProvider()
     private val scyllaTTSProvider = ScyllaTTSProvider()
@@ -67,6 +69,7 @@ class TTSManager(private val context: Context) {
             is TTSProviderSetting.KittenTts -> kittenTTSProvider.generateSpeech(context, providerSetting, request)
             is TTSProviderSetting.Qwen3Tts -> qwen3TTSProvider.generateSpeech(context, providerSetting, request)
             is TTSProviderSetting.MatchaTts -> matchaTTSProvider.generateSpeech(context, providerSetting, request)
+            is TTSProviderSetting.Supertonic3Tts -> supertonic3TTSProvider.generateSpeech(context, providerSetting, request)
             is TTSProviderSetting.PhononTts, is TTSProviderSetting.KokoroTts -> mediaPipeTTSProvider.generateSpeech(context, providerSetting, request)
             is TTSProviderSetting.ScyllaTts -> scyllaTTSProvider.generateSpeech(context, providerSetting, request)
         }
@@ -95,6 +98,7 @@ class TTSManager(private val context: Context) {
             is TTSProviderSetting.KittenTts -> kittenTTSProvider.promptGuidance
             is TTSProviderSetting.Qwen3Tts -> qwen3TTSProvider.promptGuidance
             is TTSProviderSetting.MatchaTts -> matchaTTSProvider.promptGuidance
+            is TTSProviderSetting.Supertonic3Tts -> supertonic3TTSProvider.promptGuidance
             is TTSProviderSetting.PhononTts, is TTSProviderSetting.KokoroTts -> mediaPipeTTSProvider.promptGuidance
             is TTSProviderSetting.ScyllaTts -> scyllaTTSProvider.promptGuidance
         }
@@ -122,6 +126,7 @@ class TTSManager(private val context: Context) {
             is TTSProviderSetting.KittenTts -> kittenTTSProvider.onSessionStart(providerSetting)
             is TTSProviderSetting.Qwen3Tts -> qwen3TTSProvider.onSessionStart(providerSetting)
             is TTSProviderSetting.MatchaTts -> matchaTTSProvider.onSessionStart(providerSetting)
+            is TTSProviderSetting.Supertonic3Tts -> supertonic3TTSProvider.onSessionStart(providerSetting)
             is TTSProviderSetting.PhononTts, is TTSProviderSetting.KokoroTts -> mediaPipeTTSProvider.onSessionStart(providerSetting)
             is TTSProviderSetting.ScyllaTts -> scyllaTTSProvider.onSessionStart(providerSetting)
         }
@@ -146,6 +151,7 @@ class TTSManager(private val context: Context) {
             is TTSProviderSetting.KittenTts -> kittenTTSProvider.onSessionEnd()
             is TTSProviderSetting.Qwen3Tts -> qwen3TTSProvider.onSessionEnd()
             is TTSProviderSetting.MatchaTts -> matchaTTSProvider.onSessionEnd()
+            is TTSProviderSetting.Supertonic3Tts -> supertonic3TTSProvider.onSessionEnd()
             is TTSProviderSetting.PhononTts, is TTSProviderSetting.KokoroTts -> mediaPipeTTSProvider.onSessionEnd()
             is TTSProviderSetting.ScyllaTts -> scyllaTTSProvider.onSessionEnd()
             null -> Unit
@@ -159,6 +165,7 @@ class TTSManager(private val context: Context) {
             is TTSProviderSetting.PocketTts -> pocketTTSProvider.reusesEngine
             is TTSProviderSetting.KittenTts -> kittenTTSProvider.reusesEngine
             is TTSProviderSetting.MatchaTts -> matchaTTSProvider.reusesEngine
+            is TTSProviderSetting.Supertonic3Tts -> supertonic3TTSProvider.reusesEngine
             is TTSProviderSetting.PhononTts, is TTSProviderSetting.KokoroTts -> mediaPipeTTSProvider.reusesEngine
             is TTSProviderSetting.ScyllaTts -> scyllaTTSProvider.reusesEngine
             else -> false

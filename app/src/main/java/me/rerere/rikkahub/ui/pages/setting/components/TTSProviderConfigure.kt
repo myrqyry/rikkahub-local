@@ -61,6 +61,7 @@ import me.rerere.tts.provider.providers.TikTokVoiceCatalog
 import me.rerere.tts.effects.VoiceEffectPreset
 import me.rerere.tts.qwen3.Qwen3TtsCatalog
 import me.rerere.tts.scylla.ScyllaTtsCatalog
+import me.rerere.tts.supertonic.Supertonic3Bundle
 import okhttp3.OkHttpClient
 import org.koin.compose.koinInject
 import java.io.File
@@ -82,7 +83,9 @@ fun TTSProviderConfigure(
         // Provider type selector
         var expanded by remember { mutableStateOf(false) }
         val providers = remember {
-            val types = TTSProviderSetting.Types
+            val types = TTSProviderSetting.Types.filter {
+                it != TTSProviderSetting.Supertonic3Tts::class || Supertonic3Bundle.runtimeAvailable(context)
+            }
             val local = types.filter {
                 it == TTSProviderSetting.SystemTTS::class ||
                     it == TTSProviderSetting.AudioCpp::class ||
@@ -90,6 +93,7 @@ fun TTSProviderConfigure(
                     it == TTSProviderSetting.KittenTts::class ||
                     it == TTSProviderSetting.Qwen3Tts::class ||
                     it == TTSProviderSetting.MatchaTts::class ||
+                    it == TTSProviderSetting.Supertonic3Tts::class ||
                     it == TTSProviderSetting.PhononTts::class ||
                     it == TTSProviderSetting.KokoroTts::class ||
                     it == TTSProviderSetting.ScyllaTts::class
@@ -101,6 +105,7 @@ fun TTSProviderConfigure(
                     it != TTSProviderSetting.KittenTts::class &&
                     it != TTSProviderSetting.Qwen3Tts::class &&
                     it != TTSProviderSetting.MatchaTts::class &&
+                    it != TTSProviderSetting.Supertonic3Tts::class &&
                     it != TTSProviderSetting.PhononTts::class &&
                     it != TTSProviderSetting.KokoroTts::class &&
                     it != TTSProviderSetting.ScyllaTts::class
@@ -135,6 +140,7 @@ fun TTSProviderConfigure(
                         is TTSProviderSetting.KittenTts -> "Kitten TTS (Local)"
                         is TTSProviderSetting.Qwen3Tts -> "Qwen3 TTS (Local)"
                         is TTSProviderSetting.MatchaTts -> "Matcha TTS (Local)"
+                        is TTSProviderSetting.Supertonic3Tts -> "Supertonic 3 (Local CPU)"
                         is TTSProviderSetting.PhononTts -> "Phonon 31M (Local)"
                         is TTSProviderSetting.KokoroTts -> "Kokoro 82M (Local)"
                         is TTSProviderSetting.ScyllaTts -> "Scylla's Band (Local)"
@@ -174,6 +180,7 @@ fun TTSProviderConfigure(
                                         TTSProviderSetting.KittenTts::class -> "Kitten TTS (Local)"
                                         TTSProviderSetting.Qwen3Tts::class -> "Qwen3 TTS (Local)"
                                         TTSProviderSetting.MatchaTts::class -> "Matcha TTS (Local)"
+                                        TTSProviderSetting.Supertonic3Tts::class -> "Supertonic 3 (Local CPU)"
                                         TTSProviderSetting.PhononTts::class -> "Phonon 31M (Local)"
                                         TTSProviderSetting.KokoroTts::class -> "Kokoro 82M (Local)"
                                         TTSProviderSetting.ScyllaTts::class -> "Scylla's Band (Local)"
@@ -258,6 +265,10 @@ fun TTSProviderConfigure(
                                     TTSProviderSetting.Qwen3Tts::class -> TTSProviderSetting.Qwen3Tts(
                                         id = setting.id,
                                         name = "Qwen3 TTS (Local)"
+                                    )
+
+                                    TTSProviderSetting.Supertonic3Tts::class -> TTSProviderSetting.Supertonic3Tts(
+                                        id = setting.id,
                                     )
 
                                     TTSProviderSetting.MatchaTts::class -> TTSProviderSetting.MatchaTts(
@@ -370,6 +381,7 @@ fun TTSProviderConfigure(
             is TTSProviderSetting.KittenTts -> KittenTTSConfiguration(setting, onValueChange)
             is TTSProviderSetting.Qwen3Tts -> Qwen3TTSConfiguration(setting, onValueChange)
             is TTSProviderSetting.MatchaTts -> MatchaTTSConfiguration(setting, onValueChange)
+            is TTSProviderSetting.Supertonic3Tts -> Supertonic3TTSConfiguration(setting, onValueChange)
             is TTSProviderSetting.PhononTts, is TTSProviderSetting.KokoroTts -> MediaPipeTTSConfiguration(setting, onValueChange)
             is TTSProviderSetting.ScyllaTts -> ScyllaTTSConfiguration(setting, onValueChange)
         }
@@ -3281,4 +3293,105 @@ private fun existingScyllaModelPath(context: Context): String {
     return candidates.firstOrNull { directory ->
         ScyllaTtsCatalog.requiredFiles.all { File(directory, it).isFile }
     }?.absolutePath.orEmpty()
+}
+
+@Composable
+private fun Supertonic3TTSConfiguration(
+    setting: TTSProviderSetting.Supertonic3Tts,
+    onValueChange: (TTSProviderSetting) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val toaster = LocalToaster.current
+    var importing by remember { mutableStateOf(false) }
+    var languageExpanded by remember { mutableStateOf(false) }
+    var voiceExpanded by remember { mutableStateOf(false) }
+    val latestSetting by androidx.compose.runtime.rememberUpdatedState(setting)
+    val latestChange by androidx.compose.runtime.rememberUpdatedState(onValueChange)
+    val runtime = Supertonic3Bundle.runtimeAvailable(context)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        if (importing) return@rememberLauncherForActivityResult
+        val importId = "supertonic3-" + java.util.UUID.randomUUID().toString()
+        val target = LocalTtsModelManager.engineDir(context, importId)
+        scope.launch {
+            importing = true
+            var accepted = false
+            try {
+                val folder = LocalTtsModelManager.importBundleFromTree(context, importId, uri, Supertonic3Bundle.requiredFiles)
+                val verified = withContext(Dispatchers.IO) { Supertonic3Bundle.verify(folder) }
+                latestChange(latestSetting.copy(modelPath = verified.absolutePath))
+                accepted = true
+                toaster.show("Supertonic 3 model verified", type = ToastType.Success)
+            } catch (cause: Exception) {
+                if (cause is kotlinx.coroutines.CancellationException) throw cause
+                toaster.show(cause.message ?: "Supertonic import failed", type = ToastType.Error)
+            } finally {
+                if (!accepted) withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { target.deleteRecursively() }
+                importing = false
+            }
+        }
+    }
+    FormItem(
+        label = { Text("Supertonic 3 INT8") },
+        description = { Text("Offline CPU · 10 speakers · 44.1 kHz. English tested on Pixel; other languages are experimental. No automatic model download or cloud fallback.") },
+    ) {
+        if (!runtime) Text("Native runtime is unavailable in this build.", color = MaterialTheme.colorScheme.error)
+        OutlinedTextField(
+            value = setting.modelPath,
+            onValueChange = { onValueChange(setting.copy(modelPath = it)) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Model bundle directory") },
+            singleLine = true,
+            enabled = !importing,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = runtime && !importing, onClick = { picker.launch(null) }) { Text(if (importing) "Verifying..." else "Import folder") }
+            OutlinedButton(onClick = {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Supertonic3Bundle.ARCHIVE_URL.toUri()))
+            }) { Text("Model archive") }
+        }
+        Text("Extract the official INT8 archive and import its model folder. Files are verified before loading.", style = MaterialTheme.typography.bodySmall)
+    }
+    FormItem(label = { Text("Speaker") }) {
+        ExposedDropdownMenuBox(expanded = voiceExpanded, onExpandedChange = { voiceExpanded = it }) {
+            OutlinedTextField(value = "Speaker ${setting.speaker + 1}", onValueChange = {}, readOnly = true,
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = voiceExpanded) },
+                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable))
+            ExposedDropdownMenu(expanded = voiceExpanded, onDismissRequest = { voiceExpanded = false }) {
+                (0 until Supertonic3Bundle.SPEAKERS).forEach { speaker ->
+                    DropdownMenuItem(text = { Text("Speaker ${speaker + 1}") }, onClick = {
+                        onValueChange(setting.copy(speaker = speaker)); voiceExpanded = false
+                    })
+                }
+            }
+        }
+    }
+    fun languageLabel(code: String): String = if (code == "na") "Auto" else java.util.Locale.forLanguageTag(code).displayLanguage + " ($code)"
+    FormItem(label = { Text("Language") }) {
+        ExposedDropdownMenuBox(expanded = languageExpanded, onExpandedChange = { languageExpanded = it }) {
+            OutlinedTextField(value = languageLabel(setting.language), onValueChange = {}, readOnly = true,
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = languageExpanded) },
+                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable))
+            ExposedDropdownMenu(expanded = languageExpanded, onDismissRequest = { languageExpanded = false }) {
+                Supertonic3Bundle.languages.forEach { language ->
+                    DropdownMenuItem(text = { Text(languageLabel(language)) }, onClick = {
+                        onValueChange(setting.copy(language = language)); languageExpanded = false
+                    })
+                }
+            }
+        }
+    }
+    FormItem(label = { Text("Speech speed") }) {
+        OutlinedNumberInput(value = setting.speed, onValueChange = { if (it.isFinite() && it in .5f..2f) onValueChange(setting.copy(speed = it)) },
+            modifier = Modifier.fillMaxWidth(), label = "Speed (0.5–2)")
+    }
+    FormItem(label = { Text("Denoising steps") }) {
+        OutlinedNumberInput(value = setting.steps, onValueChange = { if (it in 1..10) onValueChange(setting.copy(steps = it)) },
+            modifier = Modifier.fillMaxWidth(), label = "Steps (1–10)")
+    }
+    FormItem(label = { Text("Seed") }) {
+        OutlinedNumberInput(value = setting.seed, onValueChange = { if (it >= -1) onValueChange(setting.copy(seed = it)) },
+            modifier = Modifier.fillMaxWidth(), label = "Seed (-1 = random)")
+    }
 }

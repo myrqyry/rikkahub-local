@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.android.library)
@@ -13,6 +14,25 @@ val microVadJniDir = providers.gradleProperty("microVadJniDir").orNull?.let { pa
         require(listOf("arm64-v8a", "x86_64").all {
             dir.resolve("$it/libmicro_vad_jni.so").isFile
         }) { "microVadJniDir must contain both Micro VAD ABI libraries" }
+    }
+}
+
+// Exact official statically-linked Sherpa JNI distribution. Do not replace
+// the app's shared ONNX Runtime 1.25 dependency with Sherpa's newer ORT.
+val supertonicJniDir = providers.gradleProperty("supertonicJniDir").orNull?.let { path ->
+    file(path).also { dir ->
+        val hashes = mapOf(
+            "arm64-v8a" to "98d8000a40d5593fe0d1d9f513d6ef383c10a912a000a2158fd0869058d981bd",
+            "x86_64" to "65f8f33f2631888a35a740fed1fb7f1ef561eca5e40288d0fcc799f77be91a61",
+        )
+        hashes.forEach { (abi, expected) ->
+            val library = dir.resolve("$abi/libsherpa-onnx-jni.so")
+            require(library.isFile) { "Missing Supertonic JNI $abi" }
+            require(dir.resolve(abi).listFiles()?.map { it.name } == listOf("libsherpa-onnx-jni.so")) { "Supertonic JNI staging must contain only the pinned library for $abi" }
+            val sha = MessageDigest.getInstance("SHA-256").digest(library.readBytes()).joinToString("") { "%02x".format(it.toInt() and 255) }
+            require(sha == expected) { "Unqualified Supertonic JNI $abi" }
+        }
+        require(dir.list()?.toSet() == hashes.keys) { "Stage only the two supported ABIs" }
     }
 }
 
@@ -40,6 +60,7 @@ android {
     }
     sourceSets {
         microVadJniDir?.let { getByName("main").jniLibs.srcDir(it) }
+        supertonicJniDir?.let { getByName("main").jniLibs.srcDir(it) }
     }
     buildTypes {
         release {
@@ -115,4 +136,11 @@ tasks.configureEach {
         name.contains("NativeLibs")) {
         dependsOn(":app:stageLiteRtSdk")
     }
+}
+
+// The standalone instrumentation APK has the same LiteRT runtime as :app.
+// Match the app's existing exclusions only for the test configurations.
+configurations.matching { it.name.contains("AndroidTest", ignoreCase = true) }.configureEach {
+    exclude(group = "org.tensorflow", module = "tensorflow-lite")
+    exclude(group = "org.tensorflow", module = "tensorflow-lite-api")
 }
