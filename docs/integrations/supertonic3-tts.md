@@ -50,8 +50,13 @@ tenth speaker changed the waveform, and Spanish generated valid
 The app's shared ONNX Runtime 1.25.0 performed a real identity model
 inference before and after the Sherpa session in the same process.
 The full speech JVM suite passed 161 tests (3 opt-in skips); app
-Kotlin compilation succeeded. The current installed main app was
-not replaced. Physical audio playback, full settings UI interaction,
+Kotlin compilation succeeded. A subsequent ARM64 app build retained
+all 38 existing native libraries byte-for-byte and added only Sherpa JNI.
+The signed debug upgrade and seven-file model installation were verified
+on the Pixel. The installed app's own opt-in instrumentation test
+generated 120016 PCM samples at 44100 Hz in 2205 ms, including initial
+model verification and loading. Existing provider selection was not
+changed. Physical audio playback, full settings UI interaction,
 Spanish intelligibility, other languages, thermal endurance,
 16 KB page devices, x86_64 runtime and mobile acceleration still
 require qualification.
