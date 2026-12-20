@@ -195,6 +195,8 @@ Assistants can analyze, read, generate, and edit images directly from a conversa
 
 ### Android sharing
 
+Select chat messages and choose **Export → JSON** for a structured copy of that selection. The file contains user and assistant text and attachment descriptions, not attachment bytes or file URLs, hidden reasoning, tool payloads, assistant prompts, or account settings. Use the Android share sheet to choose where it goes.
+
 RikkaHub Local participates in the Android share ecosystem in both directions.
 
 - Receiving shared text, URLs, and files, with recognized skills/plugins routed to the import preview and ordinary content to the composer

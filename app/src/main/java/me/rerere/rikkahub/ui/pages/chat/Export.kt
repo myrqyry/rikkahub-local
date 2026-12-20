@@ -61,6 +61,7 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.crossfade
 import com.dokar.sonner.ToastType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -98,6 +99,7 @@ import me.rerere.rikkahub.utils.JsonInstantPretty
 import me.rerere.rikkahub.utils.jsonPrimitiveOrNull
 import me.rerere.rikkahub.utils.toLocalString
 import org.koin.compose.koinInject
+import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDateTime
 import kotlin.time.Duration.Companion.seconds
@@ -130,6 +132,32 @@ fun ChatExportSheet(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(text = stringResource(id = R.string.chat_page_export_format))
+
+                val jsonSuccessMessage =
+                    stringResource(id = R.string.chat_page_export_success, "JSON")
+                val jsonFailureMessage = stringResource(id = R.string.chat_page_export_json_failed)
+                OutlinedCard(
+                    onClick = {
+                        scope.launch {
+                            try {
+                                exportSelectionToJson(context, conversation.title, selectedMessages)
+                                toaster.show(jsonSuccessMessage, type = ToastType.Success)
+                                onDismissRequest()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                toaster.show(jsonFailureMessage, type = ToastType.Error)
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.chat_page_export_json)) },
+                        supportingContent = { Text(stringResource(R.string.chat_page_export_json_desc)) },
+                        leadingContent = { Icon(HugeIcons.File02, contentDescription = null) },
+                    )
+                }
 
                 val markdownSuccessMessage =
                     stringResource(id = R.string.chat_page_export_success, "Markdown")
@@ -231,6 +259,25 @@ fun ChatExportSheet(
             }
         }
     }
+}
+
+private suspend fun exportSelectionToJson(
+    context: Context,
+    title: String,
+    selectedMessages: List<UIMessage>,
+) {
+    val uri = withContext(Dispatchers.IO) {
+        val payload = encodeSelectedChatJson(title, selectedMessages)
+        val file = File.createTempFile("chat-export-", ".json", context.appTempFolder)
+        try {
+            file.writeText(payload, Charsets.UTF_8)
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        } catch (error: Exception) {
+            file.delete()
+            throw error
+        }
+    }
+    shareFile(context, uri, "application/json")
 }
 
 private fun exportToMarkdown(
